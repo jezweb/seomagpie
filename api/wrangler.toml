@@ -1,0 +1,36 @@
+# SEO Magpie API - Cloudflare Workers Configuration
+name = "seomagpie-api"
+main = "src/index.js"
+compatibility_date = "2024-01-01"
+
+# Account/Zone settings (configure these for your account)
+# account_id = "your-account-id"
+
+[vars]
+ENVIRONMENT = "development"
+
+# D1 Database binding
+[[d1_databases]]
+binding = "DB"
+database_name = "seomagpie"
+database_id = "your-database-id"  # Replace after creating: wrangler d1 create seomagpie
+
+# KV Namespace for caching
+[[kv_namespaces]]
+binding = "CACHE"
+id = "your-kv-id"  # Replace after creating: wrangler kv:namespace create CACHE
+
+# R2 Bucket for reports/exports
+[[r2_buckets]]
+binding = "REPORTS"
+bucket_name = "seomagpie-reports"
+
+# Secrets (set via wrangler secret put)
+# - FIRECRAWL_API_KEY
+# - SE_RANKING_API_KEY
+# - PAGESPEED_API_KEY (optional, has free tier)
+# - JWT_SECRET
+
+[dev]
+port = 8787
+local_protocol = "http"

@@ -1,0 +1,26 @@
+{
+  "name": "seomagpie-api",
+  "version": "1.0.0",
+  "description": "SEO Magpie API - Cloudflare Workers backend",
+  "type": "module",
+  "main": "src/index.js",
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "db:create": "wrangler d1 create seomagpie",
+    "db:migrate": "wrangler d1 execute seomagpie --file=./schema.sql",
+    "db:migrate:local": "wrangler d1 execute seomagpie --local --file=./schema.sql",
+    "kv:create": "wrangler kv:namespace create CACHE",
+    "r2:create": "wrangler r2 bucket create seomagpie-reports",
+    "secret:jwt": "wrangler secret put JWT_SECRET",
+    "secret:firecrawl": "wrangler secret put FIRECRAWL_API_KEY",
+    "secret:seranking": "wrangler secret put SE_RANKING_API_KEY",
+    "secret:pagespeed": "wrangler secret put PAGESPEED_API_KEY"
+  },
+  "keywords": ["seo", "cloudflare-workers", "api"],
+  "author": "",
+  "license": "MIT",
+  "devDependencies": {
+    "wrangler": "^3.0.0"
+  }
+}
