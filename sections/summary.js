@@ -1,113 +1,61 @@
+// Summary/Overview section
+
 export function loadSummary(summaryData) {
   if (!summaryData) return;
 
+  // Update basic elements
   const elements = [
-    { id: 'page-title', label: 'Title', text: summaryData.title, fallback: 'No title available' },
-    { id: 'title-length', label: 'Title Length', text: `${summaryData.titleLength || 0} characters` },
-    { id: 'page-description', label: 'Description', text: summaryData.description, fallback: 'No description available' },
-    { id: 'description-length', label: 'Description Length', text: `${summaryData.descriptionLength || 0} characters` },
-    { id: 'page-keywords', label: 'Keywords', text: summaryData.keywords, fallback: 'Keywords are missing!' },
-    { id: 'page-url', label: 'URL', text: summaryData.url, fallback: 'No URL found' },
-    { id: 'page-canonical', label: 'Canonical URL', text: summaryData.canonical, fallback: 'No canonical URL found' },
-    { id: 'page-robots', label: 'Robots', text: summaryData.robots, fallback: 'No robots tag found' },
-    { id: 'page-author', label: 'Author', text: summaryData.author, fallback: 'Author is missing.' },
-    { id: 'page-publisher', label: 'Publisher', text: summaryData.publisher, fallback: 'Publisher is missing.' },
-    { id: 'page-lang', label: 'Language', text: summaryData.lang, fallback: 'Language not specified' }
+    { id: 'page-title', text: summaryData.title, fallback: 'No title found' },
+    { id: 'title-length', text: `${summaryData.titleLength || 0} characters` },
+    { id: 'page-description', text: summaryData.description, fallback: 'No description found' },
+    { id: 'description-length', text: `${summaryData.descriptionLength || 0} characters` },
+    { id: 'page-keywords', text: summaryData.keywords, fallback: 'No keywords specified' },
+    { id: 'page-canonical', text: summaryData.canonical, fallback: 'No canonical URL' },
+    { id: 'page-robots', text: summaryData.robots, fallback: 'No robots directive' },
+    { id: 'page-lang', text: summaryData.lang, fallback: 'Not specified' }
   ];
 
   elements.forEach(({ id, text, fallback }) => {
     const element = document.getElementById(id);
     if (element) {
       element.textContent = text || fallback;
+      // Add visual indicator for missing values
+      if (!text && fallback) {
+        element.classList.add('text-yellow-600');
+      }
     }
   });
 
-  // Add meta tags summary
-  const metaTagsSummary = createMetaTagsSummary(summaryData.metaTags || []);
-  const metaTagsContainer = document.getElementById('meta-tags-summary');
-  if (metaTagsContainer) {
-    metaTagsContainer.innerHTML = '';
-    metaTagsContainer.appendChild(metaTagsSummary);
-  }
+  // Update title progress bar
+  updateProgressBar('title-progress', summaryData.titleLength, 10, 60);
 
-  // Add page speed summary
-  const pageSpeedSummary = createPageSpeedSummary(summaryData.pageSpeed || {});
-  const pageSpeedContainer = document.getElementById('page-speed-summary');
-  if (pageSpeedContainer) {
-    pageSpeedContainer.innerHTML = '';
-    pageSpeedContainer.appendChild(pageSpeedSummary);
-  }
+  // Update description progress bar
+  updateProgressBar('description-progress', summaryData.descriptionLength, 50, 160);
 }
 
-function createMetaTagsSummary(metaTags) {
-  const metaTagsSummary = document.createElement('div');
-  metaTagsSummary.className = 'mt-4';
-  
-  const title = document.createElement('h3');
-  title.className = 'text-lg font-semibold mb-2';
-  title.textContent = 'Meta Tags';
-  
-  const desc = document.createElement('div');
-  desc.className = 'space-y-1';
-  
-  if (metaTags && metaTags.length > 0) {
-    const list = document.createElement('ul');
-    list.className = 'list-disc pl-5 space-y-1';
-    metaTags.forEach(tag => {
-      if (tag && tag.name && tag.content) {
-        const item = document.createElement('li');
-        item.className = 'text-sm';
-        item.textContent = `${tag.name}: ${tag.content}`;
-        list.appendChild(item);
-      }
-    });
-    desc.appendChild(list);
-  } else {
-    const noTags = document.createElement('p');
-    noTags.className = 'text-gray-500 text-sm';
-    noTags.textContent = 'No meta tags found.';
-    desc.appendChild(noTags);
-  }
-  
-  metaTagsSummary.appendChild(title);
-  metaTagsSummary.appendChild(desc);
-  
-  return metaTagsSummary;
-}
+function updateProgressBar(id, length, min, max) {
+  const progressBar = document.getElementById(id);
+  if (!progressBar) return;
 
-function createPageSpeedSummary(pageSpeed) {
-  const pageSpeedSummary = document.createElement('div');
-  pageSpeedSummary.className = 'mt-4';
-  
-  const title = document.createElement('h3');
-  title.className = 'text-lg font-semibold mb-2';
-  title.textContent = 'Page Speed';
-  
-  const table = document.createElement('table');
-  table.className = 'w-full text-sm';
-  
-  if (pageSpeed && Object.keys(pageSpeed).length > 0) {
-    Object.entries(pageSpeed).forEach(([key, value]) => {
-      const row = table.insertRow();
-      const keyCell = row.insertCell(0);
-      const valueCell = row.insertCell(1);
-      
-      keyCell.className = 'font-medium pr-4';
-      keyCell.textContent = key.replace(/([A-Z])/g, ' $1').replace(/^./, str => str.toUpperCase());
-      
-      valueCell.className = 'text-right';
-      valueCell.textContent = `${value} ms`;
-    });
-  } else {
-    const row = table.insertRow();
-    const cell = row.insertCell(0);
-    cell.colSpan = 2;
-    cell.className = 'text-center text-gray-500';
-    cell.textContent = 'No page speed data available';
+  let percentage = 0;
+  let color = 'bg-gray-300';
+
+  if (length > 0) {
+    if (length < min) {
+      // Too short - show partial red
+      percentage = (length / min) * 50;
+      color = 'bg-red-500';
+    } else if (length <= max) {
+      // Good range - show green
+      percentage = 50 + ((length - min) / (max - min)) * 50;
+      color = 'bg-green-500';
+    } else {
+      // Too long - show yellow/orange
+      percentage = 100;
+      color = 'bg-yellow-500';
+    }
   }
-  
-  pageSpeedSummary.appendChild(title);
-  pageSpeedSummary.appendChild(table);
-  
-  return pageSpeedSummary;
+
+  progressBar.style.width = `${Math.min(100, percentage)}%`;
+  progressBar.className = `h-2 ${color} rounded-full transition-all`;
 }

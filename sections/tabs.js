@@ -1,35 +1,40 @@
+// Tab navigation
+
 export function initializeTabs() {
-  const tabs = document.querySelectorAll('[role="tab"]')
-  const tabContents = document.querySelectorAll('[role="tabpanel"]')
+  const tabs = document.querySelectorAll('[role="tab"]');
+  const tabContents = document.querySelectorAll('[role="tabpanel"]');
+
+  // Set initial active tab
+  const firstTab = tabs[0];
+  if (firstTab) {
+    setActiveTab(tabs, tabContents, firstTab);
+  }
 
   tabs.forEach(tab => {
     tab.addEventListener('click', () => {
-      updateTabs(tabs, tab)
-      updateTabContents(tabContents, tab)
-    })
-  })
+      setActiveTab(tabs, tabContents, tab);
+    });
+  });
 }
 
-function updateTabs(tabs, activeTab) {
+function setActiveTab(tabs, tabContents, activeTab) {
+  // Update tab styles
   tabs.forEach(tab => {
-    tab.classList.remove('text-blue-600', 'border-b-2', 'border-blue-600')
-    tab.classList.add('hover:text-blue-600')
-    tab.setAttribute('aria-selected', 'false')
-  })
+    tab.classList.remove('text-indigo-600', 'border-indigo-600', 'border-b-2');
+    tab.classList.add('text-gray-500', 'border-transparent');
+    tab.setAttribute('aria-selected', 'false');
+  });
 
-  activeTab.classList.add('text-blue-600', 'border-b-2', 'border-blue-600')
-  activeTab.classList.remove('hover:text-blue-600')
-  activeTab.setAttribute('aria-selected', 'true')
+  activeTab.classList.remove('text-gray-500', 'border-transparent');
+  activeTab.classList.add('text-indigo-600', 'border-indigo-600', 'border-b-2');
+  activeTab.setAttribute('aria-selected', 'true');
+
+  // Update content visibility
+  tabContents.forEach(content => content.classList.add('hidden'));
+
+  const activeContentId = activeTab.id.replace('-tab', '-content');
+  const activeContent = document.getElementById(activeContentId);
+  if (activeContent) {
+    activeContent.classList.remove('hidden');
+  }
 }
-
-function updateTabContents(tabContents, activeTab) {
-  tabContents.forEach(content => content.classList.add('hidden'))
-
-  const activeContentId = activeTab.id.replace('-tab', '-content')
-  const activeContent = document.getElementById(activeContentId)
-  if (activeContent) activeContent.classList.remove('hidden')
-}
-
-document.addEventListener('DOMContentLoaded', () => {
-  initializeTabs()
-})

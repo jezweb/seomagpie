@@ -1,136 +1,16 @@
+// Main popup controller - single entry point for all data
+
 import { initializeTabs } from "./sections/tabs.js";
 import { loadSummary } from "./sections/summary.js";
 import { loadHeaders } from "./sections/headers.js";
 import { loadImages } from "./sections/images.js";
 import { loadLinks } from "./sections/links.js";
 import { loadSocial } from "./sections/social.js";
+import { loadSchema } from "./sections/schema.js";
 import { loadTools } from "./sections/tools.js";
 
-function getPageData() {
-  const issues = [];
-
-  // Check title
-  const title = document.title;
-  if (!title || title.length < 10 || title.length > 60) {
-    issues.push({
-      type: "title",
-      message: "Title length should be between 10-60 characters",
-      severity: "warning",
-    });
-  }
-
-  // Check meta description
-  const metaDescription = document.querySelector('meta[name="description"]');
-  if (!metaDescription || !metaDescription.content) {
-    issues.push({
-      type: "meta",
-      message: "Missing meta description",
-      severity: "error",
-    });
-  } else if (
-    metaDescription.content.length < 50 ||
-    metaDescription.content.length > 160
-  ) {
-    issues.push({
-      type: "meta",
-      message: "Meta description length should be between 50-160 characters",
-      severity: "warning",
-    });
-  }
-
-  // Check headings
-  if (!document.querySelector("h1")) {
-    issues.push({
-      type: "heading",
-      message: "Missing H1 heading",
-      severity: "error",
-    });
-  }
-
-  // Check images
-  const images = Array.from(document.images);
-  const imagesWithoutAlt = images.filter((img) => !img.alt).length;
-  if (imagesWithoutAlt > 0) {
-    issues.push({
-      type: "image",
-      message: `${imagesWithoutAlt} images missing alt text`,
-      severity: "error",
-    });
-  }
-
-  // Check links
-  const links = Array.from(document.links);
-  const linksWithoutText = links.filter(
-    (link) => !link.textContent.trim()
-  ).length;
-  if (linksWithoutText > 0) {
-    issues.push({
-      type: "link",
-      message: `${linksWithoutText} links without text`,
-      severity: "error",
-    });
-  }
-
-  // Extract and analyze keywords
-  const bodyText = document.body.innerText.toLowerCase();
-  const metaKeywords =
-    document.querySelector('meta[name="keywords"]')?.content?.toLowerCase() ||
-    "";
-  const h1Text = document.querySelector("h1")?.innerText.toLowerCase() || "";
-
-  // Create word frequency map
-  const words = bodyText.split(/\W+/);
-  const wordFrequency = {};
-  words.forEach((word) => {
-    if (word.length > 3) {
-      wordFrequency[word] = (wordFrequency[word] || 0) + 1;
-    }
-  });
-
-  // Sort keywords by frequency
-  const keywords = Object.entries(wordFrequency)
-    .sort(([, a], [, b]) => b - a)
-    .slice(0, 10)
-    .map(([word, frequency]) => ({
-      word,
-      frequency,
-      inTitle: title.toLowerCase().includes(word),
-      inMetaDescription:
-        metaDescription?.content.toLowerCase().includes(word) || false,
-      inH1: h1Text.includes(word),
-      inMetaKeywords: metaKeywords.includes(word),
-    }));
-
-  return {
-    title,
-    description: metaDescription?.content,
-    h1Count: document.querySelectorAll("h1").length,
-    imageCount: images.length,
-    imagesWithoutAlt,
-    linkCount: links.length,
-    linksWithoutText,
-    keywords,
-    issues,
-  };
-}
-
-function calculateSEOScore(pageData) {
-  let score = 100;
-  score -= pageData.issues.length * 10;
-
-  const keywordScore = pageData.keywords.reduce((score, keyword) => {
-    let keywordScore = 0;
-    if (keyword.inTitle) keywordScore += 2;
-    if (keyword.inMetaDescription) keywordScore += 2;
-    if (keyword.inH1) keywordScore += 1;
-    if (keyword.inMetaKeywords) keywordScore += 1;
-    return score + keywordScore;
-  }, 0);
-
-  score += Math.min(20, keywordScore);
-
-  return Math.max(0, Math.min(100, score));
-}
+// State
+let pageData = null;
 
 function getStatusClass(value) {
   if (value >= 80) return "card-good";
@@ -138,94 +18,153 @@ function getStatusClass(value) {
   return "card-error";
 }
 
-function updateMetrics(score, issues, keywords) {
+function calculateSEOScore(data) {
+  if (!data) return 0;
+
+  let score = 100;
+
+  // Deduct points for each issue
+  const errorCount = data.issues.filter(i => i.severity === 'error').length;
+  const warningCount = data.issues.filter(i => i.severity === 'warning').length;
+
+  score -= errorCount * 15;
+  score -= warningCount * 5;
+
+  // Bonus points for good practices
+  if (data.schema && data.schema.length > 0) score += 5;
+  if (data.social && data.social.length >= 4) score += 5;
+  if (data.summary.canonical) score += 3;
+  if (data.summary.lang) score += 2;
+
+  return Math.max(0, Math.min(100, score));
+}
+
+function updateMetrics(data) {
+  const score = calculateSEOScore(data);
+  const issues = data.issues || [];
+
+  // Update score card
   const seoScoreElement = document.getElementById("seo-score");
+  const seoScoreCard = seoScoreElement?.closest(".metric-card");
+  if (seoScoreElement) {
+    seoScoreElement.textContent = score;
+  }
+  if (seoScoreCard) {
+    seoScoreCard.className = "metric-card " + getStatusClass(score);
+  }
+
+  // Update issues count
   const issuesCountElement = document.getElementById("issues-count");
-  const keywordsElement = document.getElementById("keywords-list");
-  const issuesElement = document.getElementById("issues-list");
-  const seoScoreCard = seoScoreElement.closest(".metric-card");
-  const issuesCard = issuesCountElement.closest(".metric-card");
-
-  seoScoreElement.textContent = score;
-  seoScoreCard.className = "metric-card " + getStatusClass(score);
-
-  const issueCount = issues.length;
-  issuesCountElement.textContent = issueCount;
-  issuesCard.className = "metric-card " + getStatusClass(100 - issueCount * 20);
+  const issuesCard = issuesCountElement?.closest(".metric-card");
+  if (issuesCountElement) {
+    issuesCountElement.textContent = issues.length;
+  }
+  if (issuesCard) {
+    issuesCard.className = "metric-card " + getStatusClass(100 - issues.length * 20);
+  }
 
   // Update issues list
-  if (issuesElement && issues.length > 0) {
-    issuesElement.innerHTML = issues
-      .map(
-        (issue) => `
-      <div class="issue-item ${issue.severity}">
-        <span class="issue-icon">
-          ${issue.severity === "error" ? "❌" : "⚠️"}
-        </span>
-        <span class="issue-message">${issue.message}</span>
-        <span class="issue-type">${issue.type}</span>
-      </div>
-    `
-      )
-      .join("");
-  } else if (issuesElement) {
-    issuesElement.innerHTML =
-      '<div class="no-issues">No issues found! 🎉</div>';
-  }
-
-  // Update keywords list
-  if (keywordsElement) {
-    keywordsElement.innerHTML = keywords
-      .map(
-        (kw) => `
-      <div class="keyword-item">
-        <span class="keyword-word">${kw.word}</span>
-        <span class="keyword-freq">(${kw.frequency})</span>
-        <div class="keyword-usage">
-          ${kw.inTitle ? '<span class="badge">Title</span>' : ""}
-          ${kw.inMetaDescription ? '<span class="badge">Meta</span>' : ""}
-          ${kw.inH1 ? '<span class="badge">H1</span>' : ""}
-          ${kw.inMetaKeywords ? '<span class="badge">Keywords</span>' : ""}
+  const issuesElement = document.getElementById("issues-list");
+  if (issuesElement) {
+    if (issues.length > 0) {
+      issuesElement.innerHTML = issues.map(issue => `
+        <div class="issue-item ${issue.severity}">
+          <span class="issue-icon">${issue.severity === "error" ? "!" : "?"}</span>
+          <span class="issue-message">${issue.message}</span>
+          <span class="issue-type">${issue.type}</span>
         </div>
-      </div>
-    `
-      )
-      .join("");
-  }
-}
-
-async function analyzePage() {
-  try {
-    const [tab] = await chrome.tabs.query({
-      active: true,
-      currentWindow: true,
-    });
-    const results = await chrome.scripting.executeScript({
-      target: { tabId: tab.id },
-      function: getPageData,
-    });
-
-    const pageData = results[0].result;
-    const score = calculateSEOScore(pageData);
-    updateMetrics(score, pageData.issues, pageData.keywords);
-  } catch (error) {
-    console.error("Error analyzing page:", error);
-  }
-}
-
-document.addEventListener("DOMContentLoaded", () => {
-  initializeTabs();
-  analyzePage();
-  chrome.runtime.sendMessage({ action: "getSummaryData" }, loadSummary);
-  chrome.runtime.sendMessage({ action: "analyzePage" }, (response) => {
-    if (response) {
-      loadHeaders(response.headers);
-      loadImages(response.images);
-      loadLinks(response.links);
-      loadSocial(response.social);
-      loadTools(response.url);
+      `).join("");
     } else {
-      console.error("No data received");
+      issuesElement.innerHTML = '<div class="no-issues">No issues found!</div>';
     }
+  }
+}
+
+function updatePerformanceMetrics(perf) {
+  const container = document.getElementById("performance-metrics");
+  if (!container || !perf) return;
+
+  const metrics = [
+    { label: "Time to First Byte", value: perf.ttfb, unit: "ms" },
+    { label: "First Paint", value: Math.round(perf.firstPaint), unit: "ms" },
+    { label: "First Contentful Paint", value: Math.round(perf.firstContentfulPaint), unit: "ms" },
+    { label: "DOM Interactive", value: perf.domInteractive, unit: "ms" },
+    { label: "DOM Content Loaded", value: perf.domContentLoaded, unit: "ms" },
+    { label: "Page Load Time", value: perf.loadTime, unit: "ms" },
+    { label: "Resources Loaded", value: perf.resourceCount, unit: "" }
+  ];
+
+  container.innerHTML = `
+    <h3 class="text-sm font-medium text-gray-900 mb-3">Performance</h3>
+    <div class="grid grid-cols-2 gap-2 text-sm">
+      ${metrics.map(m => `
+        <div class="flex justify-between">
+          <span class="text-gray-600">${m.label}</span>
+          <span class="font-medium">${m.value}${m.unit}</span>
+        </div>
+      `).join("")}
+    </div>
+  `;
+}
+
+function showError(message) {
+  const content = document.getElementById("tab-content");
+  if (content) {
+    content.innerHTML = `
+      <div class="p-4 bg-red-50 text-red-700 rounded-lg">
+        <p class="font-medium">Unable to analyze this page</p>
+        <p class="text-sm mt-1">${message}</p>
+        <p class="text-sm mt-2">This extension cannot analyze:</p>
+        <ul class="text-sm list-disc ml-5 mt-1">
+          <li>Chrome internal pages (chrome://)</li>
+          <li>Chrome Web Store pages</li>
+          <li>New tab pages</li>
+        </ul>
+      </div>
+    `;
+  }
+}
+
+async function loadPageData() {
+  return new Promise((resolve, reject) => {
+    chrome.runtime.sendMessage({ action: "getPageData" }, (response) => {
+      if (chrome.runtime.lastError) {
+        reject(new Error(chrome.runtime.lastError.message));
+      } else if (response?.error) {
+        reject(new Error(response.error));
+      } else {
+        resolve(response);
+      }
+    });
   });
-});
+}
+
+async function init() {
+  initializeTabs();
+
+  try {
+    pageData = await loadPageData();
+
+    if (!pageData) {
+      showError("No data received from page");
+      return;
+    }
+
+    // Load all sections with the unified data
+    updateMetrics(pageData);
+    loadSummary(pageData.summary);
+    loadHeaders(pageData.headers);
+    loadImages(pageData.images);
+    loadLinks(pageData.links);
+    loadSocial(pageData.social);
+    loadSchema(pageData.schema);
+    loadTools(pageData.summary.url);
+    updatePerformanceMetrics(pageData.performance);
+
+  } catch (error) {
+    console.error("Error loading page data:", error);
+    showError(error.message || "Unknown error occurred");
+  }
+}
+
+document.addEventListener("DOMContentLoaded", init);
